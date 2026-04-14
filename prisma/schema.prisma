@@ -1,0 +1,205 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("MONGODB_URI")
+}
+
+model Account {
+  id                String  @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String  @db.ObjectId
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionToken String   @unique
+  userId       String   @db.ObjectId
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model VerificationToken {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model User {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+
+  accounts      Account[]
+  sessions      Session[]
+
+  username      String?   @unique
+  bio           String?
+  avatar        String?
+  bannerImage   String?
+
+  // Premium profile personalization
+  tagline       String?
+  homeBase      String?
+  currentlyIn   String?
+  travelStyle   String?
+
+  accentColor   String?
+  themePreset   String?
+
+  // JSON layout + settings for profile sections
+  profileLayout Json?
+
+  // Featured content
+  featuredPlaceIds    String[] @db.ObjectId
+  featuredActivityIds String[] @db.ObjectId
+
+  onboardingStep Int     @default(0)
+  onboardingDone Boolean @default(false)
+
+  places        Place[]
+  activities    Activity[]
+  
+  socials       Social[]
+  badges        Badge[]
+  collections   Collection[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Social {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  type   String // instagram | link | twitter | youtube
+  url    String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String @db.ObjectId
+
+  createdAt DateTime @default(now())
+}
+
+model Badge {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  emoji  String
+  label  String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String @db.ObjectId
+
+  createdAt DateTime @default(now())
+}
+
+model Place {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+
+  slug      String
+  title     String
+  subtitle  String?
+
+  coverImageUrl String
+  coverBlurhash String?
+  gallery   Json        // [{ url, caption }]
+
+  location  Json        // { country, city, lat, lng, placeId }
+
+  visitMeta Json        // daysSpent, startDate, endDate, budgetLevel, rating, revisit
+
+  story     Json        // intro, highlights[], reflections
+
+  activities Json      // [{ id, title, icon, shortNote, images[], date }]
+
+  timeline  Json        // [{ day, title, description }]
+
+  tips      Json?       // { gettingAround, stayArea, foodToTry, mistakes, mustDoAgain }
+  favoriteMoments String[] // ["Late night walks", "Street music near Seine"]
+  tags      String[]
+  
+  mapPins   Json?       // [{ lat, lng, label, type }]
+
+  visibility String  @default("public")
+
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  deletedBy String?
+
+  @@index([userId])
+  @@unique([userId, slug])
+}
+
+model Activity {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+
+  slug      String
+  
+  title     String    // "Skydiving in Dubai", "Sunset at Santorini"
+  summary   String?   // Short note / highlight
+  location  Json?   // Optional: "Dubai", "Santorini"
+  date      String? // When it happened
+  coverImageUrl String?
+
+  story     Json?    // intro, highlights[], reflections
+
+  gallery    Json?     // Array of images: [{ src, alt, caption }]
+  
+  tips      Json?       // { gettingAround, stayArea, foodToTry, mistakes, mustDoAgain }
+  favoriteMoments String[] // ["Late night walks", "Street music near Seine"]
+  tags      String[]
+
+  visibility String  @default("public")
+
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  deletedBy String?
+}
+
+model Collection {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id])
+
+  title       String
+  description String?
+  coverImageUrl String?
+
+  // Array of { type: 'place' | 'activity', id: string }
+  itemRefs    Json
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
+
+
